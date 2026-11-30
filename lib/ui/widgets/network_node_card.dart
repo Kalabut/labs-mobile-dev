@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 class NetworkNodeCard extends StatelessWidget {
   const NetworkNodeCard({
     required this.node,
+    this.isLive = false,
     this.onEdit,
     this.onDelete,
     super.key,
   });
 
   final NetworkNode node;
+  final bool isLive;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -45,11 +47,21 @@ class NetworkNodeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        node.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: titleStyle,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              node.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
+                            ),
+                          ),
+                          if (isLive) ...[
+                            const SizedBox(width: 6),
+                            const _LiveBadge(),
+                          ],
+                        ],
                       ),
                       Text(
                         '${node.location} • ${node.ipAddress}',
@@ -114,6 +126,31 @@ class NetworkNodeCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.online.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppTheme.online.withValues(alpha: 0.5)),
+      ),
+      child: const Text(
+        'LIVE',
+        style: TextStyle(
+          color: AppTheme.online,
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.5,
         ),
       ),
     );

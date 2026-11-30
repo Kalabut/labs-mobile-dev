@@ -1,5 +1,6 @@
 import 'package:lab1_counter/domain/models/user_model.dart';
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
+import 'package:lab1_counter/domain/services/i_network_service.dart';
 import 'package:lab1_counter/domain/validators/auth_validator.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/auth_form_shell.dart';
@@ -8,9 +9,14 @@ import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({required this.authRepository, super.key});
+  const RegistrationScreen({
+    required this.authRepository,
+    required this.networkService,
+    super.key,
+  });
 
   final IAuthRepository authRepository;
+  final INetworkService networkService;
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -34,6 +40,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _handleRegister() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final hasInternet = await widget.networkService.hasInternetConnection();
+    if (!mounted) {
+      return;
+    }
+
+    if (!hasInternet) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Немає інтернет-з'єднання. Реєстрація недоступна офлайн.",
+            ),
+            backgroundColor: AppTheme.offline,
+          ),
+        );
       return;
     }
 
