@@ -21,20 +21,32 @@ class LocalNetworkNodeRepository implements INetworkNodeRepository {
     await prefs.setString(_getKey(prefs), encoded);
   }
 
-  @override
-  Future<List<NetworkNode>> getNodes() async {
+  Future<void> cacheNodes(List<NetworkNode> nodes) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _saveNodes(prefs, nodes);
+  }
+
+  Future<List<NetworkNode>?> getCachedNodes() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_getKey(prefs));
-
-    if (raw == null) {
-      await _saveNodes(prefs, defaultNetworkNodes);
-      return List<NetworkNode>.of(defaultNetworkNodes);
+    if (raw == null || raw.isEmpty) {
+      return null;
     }
-
     final decoded = jsonDecode(raw) as List<dynamic>;
     return decoded
         .map((item) => NetworkNode.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<List<NetworkNode>> getNodes() async {
+    final cached = await getCachedNodes();
+    if (cached != null) {
+      return cached;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await _saveNodes(prefs, defaultNetworkNodes);
+    return List<NetworkNode>.of(defaultNetworkNodes);
   }
 
   @override

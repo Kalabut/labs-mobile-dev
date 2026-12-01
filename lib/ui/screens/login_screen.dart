@@ -4,6 +4,7 @@ import 'package:lab1_counter/domain/validators/auth_validator.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/auth_form_shell.dart';
 import 'package:lab1_counter/ui/widgets/custom_text_field.dart';
+import 'package:lab1_counter/ui/widgets/offline_banner.dart';
 import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,18 +45,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) {
       return;
     }
-
     if (!hasInternet) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              "Немає інтернет-з'єднання. Вхід заблоковано в офлайн-режимі.",
-            ),
-            backgroundColor: AppTheme.offline,
-          ),
-        );
+      showErrorSnackBar(
+        context,
+        "Немає інтернет-з'єднання. Вхід заблоковано в офлайн-режимі.",
+      );
       return;
     }
 
@@ -64,24 +58,31 @@ class _LoginScreenState extends State<LoginScreen> {
       _errorMessage = null;
     });
 
-    final user = await widget.authRepository.login(
-      _emailController.text,
-      _passwordController.text,
-    );
-
-    if (!mounted) {
-      return;
-    }
-
-    if (user == null) {
+    try {
+      final user = await widget.authRepository.login(
+        _emailController.text,
+        _passwordController.text,
+      );
+      if (!mounted) {
+        return;
+      }
+      if (user == null) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Невірна електронна пошта або пароль';
+        });
+        return;
+      }
+      await Navigator.pushReplacementNamed(context, '/dashboard');
+    } on Exception catch (e) {
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Невірна електронна пошта або пароль';
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
-      return;
     }
-
-    await Navigator.pushReplacementNamed(context, '/dashboard');
   }
 
   @override

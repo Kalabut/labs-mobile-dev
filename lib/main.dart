@@ -1,7 +1,12 @@
 import 'package:lab1_counter/data/repositories/local_auth_repository.dart';
 import 'package:lab1_counter/data/repositories/local_network_node_repository.dart';
+import 'package:lab1_counter/data/repositories/remote_auth_repository.dart';
+import 'package:lab1_counter/data/repositories/remote_network_node_repository.dart';
+import 'package:lab1_counter/data/services/api_client.dart';
 import 'package:lab1_counter/data/services/connectivity_network_service.dart';
 import 'package:lab1_counter/data/services/hivemq_mqtt_service.dart';
+import 'package:lab1_counter/data/services/token_storage.dart';
+import 'package:lab1_counter/domain/models/user_model.dart';
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
 import 'package:lab1_counter/domain/repositories/i_network_node_repository.dart';
 import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
@@ -15,12 +20,29 @@ import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final IAuthRepository authRepository = LocalAuthRepository();
-  final INetworkNodeRepository nodeRepository = LocalNetworkNodeRepository();
+  final tokenStorage = TokenStorage();
+  final apiClient = ApiClient(tokenStorage: tokenStorage);
+  final localAuth = LocalAuthRepository();
+  final localNodes = LocalNetworkNodeRepository();
+
+  final IAuthRepository authRepository = RemoteAuthRepository(
+    apiClient: apiClient,
+    tokenStorage: tokenStorage,
+    localCache: localAuth,
+  );
+  final INetworkNodeRepository nodeRepository = RemoteNetworkNodeRepository(
+    apiClient: apiClient,
+    localCache: localNodes,
+  );
   final INetworkService networkService = ConnectivityNetworkService();
   final IMqttService mqttService = HiveMqMqttService();
 
-  final currentUser = await authRepository.getCurrentUser();
+  UserModel? currentUser;
+  try {
+    currentUser = await authRepository.getCurrentUser();
+  } on Exception {
+    currentUser = null;
+  }
   final hasInternet = await networkService.hasInternetConnection();
 
   runApp(
