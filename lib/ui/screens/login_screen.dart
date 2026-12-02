@@ -1,4 +1,5 @@
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
+import 'package:lab1_counter/domain/services/i_network_service.dart';
 import 'package:lab1_counter/domain/validators/auth_validator.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/auth_form_shell.dart';
@@ -7,9 +8,14 @@ import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({required this.authRepository, super.key});
+  const LoginScreen({
+    required this.authRepository,
+    required this.networkService,
+    super.key,
+  });
 
   final IAuthRepository authRepository;
+  final INetworkService networkService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -31,6 +37,25 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final hasInternet = await widget.networkService.hasInternetConnection();
+    if (!mounted) {
+      return;
+    }
+
+    if (!hasInternet) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Немає інтернет-з'єднання. Вхід заблоковано в офлайн-режимі.",
+            ),
+            backgroundColor: AppTheme.offline,
+          ),
+        );
       return;
     }
 

@@ -1,14 +1,20 @@
 import 'package:lab1_counter/domain/models/user_model.dart';
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
+import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:lab1_counter/ui/widgets/profile_info_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UserProfileScreen extends StatefulWidget {
-  const UserProfileScreen({required this.authRepository, super.key});
+  const UserProfileScreen({
+    required this.authRepository,
+    required this.mqttService,
+    super.key,
+  });
 
   final IAuthRepository authRepository;
+  final IMqttService mqttService;
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -35,7 +41,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     });
   }
 
-  Future<void> _logout() async {
+  Future<void> _confirmAndLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Підтвердження виходу'),
+        content: const Text(
+          'Ви впевнені, що хочете завершити сесію та вийти з акаунту?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Скасувати'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.offline),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Вийти'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    await widget.mqttService.disconnect();
     await widget.authRepository.logout();
     if (!mounted) {
       return;
@@ -104,7 +136,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         PrimaryButton(
                           label: 'Вийти з акаунту',
                           icon: Icons.logout,
-                          onPressed: _logout,
+                          onPressed: _confirmAndLogout,
                         ),
                       ],
                     ),
