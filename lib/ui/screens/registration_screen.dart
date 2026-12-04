@@ -5,6 +5,7 @@ import 'package:lab1_counter/domain/validators/auth_validator.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/auth_form_shell.dart';
 import 'package:lab1_counter/ui/widgets/custom_text_field.dart';
+import 'package:lab1_counter/ui/widgets/offline_banner.dart';
 import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,17 +25,17 @@ class RegistrationScreen extends StatefulWidget {
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
     super.dispose();
   }
 
@@ -42,54 +43,39 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
-
-    final hasInternet = await widget.networkService.hasInternetConnection();
+    final online = await widget.networkService.hasInternetConnection();
     if (!mounted) {
       return;
     }
-
-    if (!hasInternet) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              "Немає інтернет-з'єднання. Реєстрація недоступна офлайн.",
-            ),
-            backgroundColor: AppTheme.offline,
-          ),
-        );
+    if (!online) {
+      showErrorSnackBar(context, 'Реєстрація недоступна офлайн.');
       return;
     }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-
     try {
       final user = UserModel(
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        password: _passCtrl.text,
       );
       await widget.authRepository.register(user);
-      if (!mounted) {
-        return;
+      if (mounted) {
+        await Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/dashboard',
+          (_) => false,
+        );
       }
-      await Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/dashboard',
-        (route) => false,
-      );
     } on Exception catch (e) {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = formatError(e);
+        });
       }
-      setState(() {
-        _isLoading = false;
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      });
     }
   }
 
@@ -109,7 +95,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 label: "Ім'я користувача",
                 hint: 'Ілля Крупський',
                 icon: Icons.person_outline,
-                controller: _nameController,
+                controller: _nameCtrl,
                 validator: AuthValidator.validateName,
               ),
               const SizedBox(height: 16),
@@ -117,7 +103,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 label: 'Електронна пошта',
                 hint: 'user@example.com',
                 icon: Icons.email_outlined,
-                controller: _emailController,
+                controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 validator: AuthValidator.validateEmail,
               ),
@@ -126,7 +112,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 label: 'Пароль',
                 hint: 'Мінімум 8 символів',
                 icon: Icons.lock_outline,
-                controller: _passwordController,
+                controller: _passCtrl,
                 obscureText: true,
                 validator: AuthValidator.validatePassword,
               ),

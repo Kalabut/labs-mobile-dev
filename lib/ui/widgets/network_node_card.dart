@@ -1,5 +1,6 @@
 import 'package:lab1_counter/domain/models/network_node.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
+import 'package:lab1_counter/ui/widgets/node_card_parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 class NetworkNodeCard extends StatelessWidget {
@@ -57,9 +58,9 @@ class NetworkNodeCard extends StatelessWidget {
                               style: titleStyle,
                             ),
                           ),
-                          if (isLive) ...[
-                            const SizedBox(width: 6),
-                            const _LiveBadge(),
+                          if (isLive) ...const [
+                            SizedBox(width: 6),
+                            LiveBadge(),
                           ],
                         ],
                       ),
@@ -74,35 +75,14 @@ class NetworkNodeCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    _statusLabel,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: _statusColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                NodeStatusBadge(label: _statusLabel, color: _statusColor),
                 if (onEdit != null || onDelete != null)
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
                     iconSize: 20,
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        onEdit?.call();
-                      } else if (value == 'delete') {
-                        onDelete?.call();
-                      }
-                    },
-                    itemBuilder: (context) => const [
+                    onSelected: (value) =>
+                        value == 'edit' ? onEdit?.call() : onDelete?.call(),
+                    itemBuilder: (_) => const [
                       PopupMenuItem(value: 'edit', child: Text('Редагувати')),
                       PopupMenuItem(value: 'delete', child: Text('Видалити')),
                     ],
@@ -113,13 +93,13 @@ class NetworkNodeCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _TelemetryChip(icon: Icons.wifi, label: '${node.rssiDbm} dBm'),
-                _TelemetryChip(icon: Icons.speed, label: '${node.pingMs} мс'),
-                _TelemetryChip(
+                TelemetryChip(icon: Icons.wifi, label: '${node.rssiDbm} dBm'),
+                TelemetryChip(icon: Icons.speed, label: '${node.pingMs} мс'),
+                TelemetryChip(
                   icon: Icons.bar_chart,
                   label: '${node.channelLoad}%',
                 ),
-                _TelemetryChip(
+                TelemetryChip(
                   icon: Icons.devices,
                   label: '${node.clientsCount}',
                 ),
@@ -127,59 +107,6 @@ class NetworkNodeCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppTheme.online.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppTheme.online.withValues(alpha: 0.5)),
-      ),
-      child: const Text(
-        'LIVE',
-        style: TextStyle(
-          color: AppTheme.online,
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-}
-
-class _TelemetryChip extends StatelessWidget {
-  const _TelemetryChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Flexible(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: AppTheme.textSecondary),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ],
       ),
     );
   }

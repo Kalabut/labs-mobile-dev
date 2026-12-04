@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class LocalAuthRepository implements IAuthRepository {
   static const String _usersKey = 'netpulse_users';
   static const String _currentUserKey = 'netpulse_current_user_email';
+  static const String _cachedProfileKey = 'netpulse_cached_profile';
 
   Future<List<UserModel>> _loadUsers(SharedPreferences prefs) async {
     final raw = prefs.getString(_usersKey);
@@ -27,6 +28,26 @@ class LocalAuthRepository implements IAuthRepository {
     await prefs.setString(_usersKey, encoded);
   }
 
+  Future<void> cacheUserProfile(UserModel user) async {
+    final prefs = await SharedPreferences.getInstance();
+    final safeUser = UserModel(
+      name: user.name,
+      email: user.email,
+      password: '',
+    );
+    await prefs.setString(_cachedProfileKey, jsonEncode(safeUser.toJson()));
+    await prefs.setString(_currentUserKey, user.email.trim().toLowerCase());
+  }
+
+  Future<UserModel?> getCachedUserProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cachedProfileKey);
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    return UserModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
   @override
   Future<void> register(UserModel user) async {
     final prefs = await SharedPreferences.getInstance();
@@ -40,9 +61,8 @@ class LocalAuthRepository implements IAuthRepository {
       throw Exception('Користувач із такою поштою вже існує');
     }
 
-    final updatedUsers = [...users, user];
-    await _saveUsers(prefs, updatedUsers);
-    await prefs.setString(_currentUserKey, normalizedEmail);
+    await _saveUsers(prefs, [...users, user]);
+    await cacheUserProfile(user);
   }
 
   @override
@@ -54,7 +74,7 @@ class LocalAuthRepository implements IAuthRepository {
     for (final user in users) {
       if (user.email.trim().toLowerCase() == normalizedEmail &&
           user.password == password) {
-        await prefs.setString(_currentUserKey, normalizedEmail);
+        await cacheUserProfile(user);
         return user;
       }
     }
@@ -63,12 +83,15 @@ class LocalAuthRepository implements IAuthRepository {
 
   @override
   Future<UserModel?> getCurrentUser() async {
+    final cached = await getCachedUserProfile();
+    if (cached != null) {
+      return cached;
+    }
     final prefs = await SharedPreferences.getInstance();
     final currentEmail = prefs.getString(_currentUserKey);
     if (currentEmail == null) {
       return null;
     }
-
     final users = await _loadUsers(prefs);
     for (final user in users) {
       if (user.email.trim().toLowerCase() == currentEmail) {
@@ -82,5 +105,6 @@ class LocalAuthRepository implements IAuthRepository {
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_currentUserKey);
+    await prefs.remove(_cachedProfileKey);
   }
 }
