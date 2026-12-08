@@ -317,6 +317,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "10.14.0"
+  my_flashlight_plugin:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: main
+      resolved-ref: "43d6337c4e98faa0161d76bb15b47f155b38b58b"
+      url: "https://github.com/Kalabut/my_flashlight_plugin.git"
+    source: git
+    version: "0.0.1"
   nested:
     dependency: transitive
     description:
