@@ -1,90 +1,50 @@
 import 'dart:async';
 
-import 'package:lab1_counter/data/services/realtime_monitor.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab1_counter/domain/models/network_node.dart';
-import 'package:lab1_counter/domain/repositories/i_network_node_repository.dart';
-import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
-import 'package:lab1_counter/domain/services/i_network_service.dart';
+import 'package:lab1_counter/logic/auth/auth_cubit.dart';
+import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
+import 'package:lab1_counter/logic/nodes/nodes_state.dart';
+import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
+import 'package:lab1_counter/logic/realtime/realtime_state.dart';
 import 'package:lab1_counter/ui/widgets/async_error_view.dart';
 import 'package:lab1_counter/ui/widgets/dashboard_content.dart';
 import 'package:lab1_counter/ui/widgets/node_form_dialog.dart';
 import 'package:lab1_counter/ui/widgets/offline_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
-class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({
-    required this.nodeRepository,
-    required this.networkService,
-    required this.mqttService,
-    this.initialIsOnline = true,
-    super.key,
-  });
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
 
-  final INetworkNodeRepository nodeRepository;
-  final INetworkService networkService;
-  final IMqttService mqttService;
-  final bool initialIsOnline;
-
-  @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  late final RealtimeMonitor _monitor;
-  late Future<List<NetworkNode>> _nodesFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _monitor = RealtimeMonitor(
-      networkService: widget.networkService,
-      mqttService: widget.mqttService,
-      initialIsOnline: widget.initialIsOnline,
-    );
-    _nodesFuture = widget.nodeRepository.getNodes();
-    unawaited(_monitor.start());
-  }
-
-  @override
-  void dispose() {
-    _monitor.dispose();
-    super.dispose();
-  }
-
-  Future<void> _reloadNodes() {
-    final future = widget.nodeRepository.getNodes();
-    setState(() {
-      _nodesFuture = future;
-    });
-    return future.then((_) {}, onError: (_) {});
-  }
-
-  Future<void> _mutate(Future<void> Function() call, {String? nodeId}) async {
-    try {
-      await call();
-      _monitor.clearOverlay(nodeId);
-      if (mounted) {
-        await _reloadNodes();
-      }
-    } on Exception catch (e) {
-      if (mounted) {
-        showErrorSnackBar(context, e);
-      }
-    }
-  }
-
-  Future<void> _saveNode([NetworkNode? existing]) async {
+  Future<void> _saveNode(BuildContext context, [NetworkNode? existing]) async {
     final node = await showDialog<NetworkNode>(
       context: context,
       builder: (_) => NodeFormDialog(existingNode: existing),
     );
-    if (node != null) {
-      final repo = widget.nodeRepository;
-      await _mutate(
-        () => existing == null ? repo.addNode(node) : repo.updateNode(node),
-        nodeId: existing?.id,
-      );
+    if (node == null || !context.mounted) {
+      return;
     }
+    final nodesCubit = context.read<NodesCubit>();
+    final realtimeCubit = context.read<RealtimeCubit>();
+    final ok = existing == null
+        ? await nodesCubit.addNode(node)
+        : await nodesCubit.updateNode(node);
+    if (ok) {
+      realtimeCubit.clearOverlay(existing?.id);
+    }
+  }
+
+  Future<void> _deleteNode(BuildContext context, NetworkNode node) async {
+    final realtimeCubit = context.read<RealtimeCubit>();
+    final ok = await context.read<NodesCubit>().deleteNode(node.id);
+    if (ok) {
+      realtimeCubit.clearOverlay(node.id);
+    }
+  }
+
+  void _openProfile(BuildContext context) {
+    unawaited(context.read<AuthCubit>().loadProfile());
+    unawaited(Navigator.pushNamed(context, '/profile'));
   }
 
   @override
@@ -93,44 +53,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('NetPulse • Мережа'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _reloadNodes),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => unawaited(context.read<NodesCubit>().loadNodes()),
+          ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => Navigator.pushNamed(context, '/profile'),
+            onPressed: () => _openProfile(context),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _saveNode,
+        onPressed: () => unawaited(_saveNode(context)),
         child: const Icon(Icons.add),
       ),
-      body: ListenableBuilder(
-        listenable: _monitor,
-        builder: (context, _) => Column(
+      body: BlocBuilder<RealtimeCubit, RealtimeState>(
+        builder: (context, realtime) => Column(
           children: [
-            if (!_monitor.isOnline) const OfflineBanner(),
+            if (!realtime.isOnline) const OfflineBanner(),
             Expanded(
-              child: FutureBuilder<List<NetworkNode>>(
-                future: _nodesFuture,
-                builder: (context, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) {
+              child: BlocConsumer<NodesCubit, NodesState>(
+                listenWhen: (prev, curr) =>
+                    curr is NodesLoaded &&
+                    curr.actionError != null &&
+                    (prev is! NodesLoaded ||
+                        prev.errorCounter != curr.errorCounter),
+                listener: (context, state) {
+                  if (state is NodesLoaded && state.actionError != null) {
+                    showErrorSnackBar(context, state.actionError!);
+                  }
+                },
+                builder: (context, state) {
+                  if (state is NodesInitial || state is NodesLoading) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  if (snap.hasError) {
+                  if (state is NodesError) {
                     return AsyncErrorView(
-                      message: formatError(snap.error!),
-                      onRetry: _reloadNodes,
+                      message: state.message,
+                      onRetry: () =>
+                          unawaited(context.read<NodesCubit>().loadNodes()),
                     );
                   }
+                  final loaded = state as NodesLoaded;
                   return DashboardContent(
-                    nodes: _monitor.applyOverlay(snap.data ?? []),
-                    monitor: _monitor,
-                    onRefresh: _reloadNodes,
-                    onEdit: _saveNode,
-                    onDelete: (n) => _mutate(
-                      () => widget.nodeRepository.deleteNode(n.id),
-                      nodeId: n.id,
+                    nodes: realtime.applyOverlay(loaded.nodes),
+                    realtime: realtime,
+                    onRefresh: () => context.read<NodesCubit>().loadNodes(
+                      showLoading: false,
                     ),
+                    onReconnect: context.read<RealtimeCubit>().reconnectMqtt,
+                    onEdit: (n) => unawaited(_saveNode(context, n)),
+                    onDelete: (n) => unawaited(_deleteNode(context, n)),
                   );
                 },
               ),
