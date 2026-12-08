@@ -322,7 +322,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "43d6337c4e98faa0161d76bb15b47f155b38b58b"
+      resolved-ref: bdcd1c2e24ce1da89e94fd2a01ed80335a799de6
       url: "https://github.com/Kalabut/my_flashlight_plugin.git"
     source: git
     version: "0.0.1"
