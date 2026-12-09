@@ -1,5 +1,5 @@
-import 'package:lab1_counter/data/services/realtime_monitor.dart';
 import 'package:lab1_counter/domain/models/network_node.dart';
+import 'package:lab1_counter/logic/realtime/realtime_state.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/network_node_card.dart';
 import 'package:lab1_counter/ui/widgets/network_summary_card.dart';
@@ -8,8 +8,9 @@ import 'package:material_ui/material_ui.dart';
 class DashboardContent extends StatelessWidget {
   const DashboardContent({
     required this.nodes,
-    required this.monitor,
+    required this.realtime,
     required this.onRefresh,
+    required this.onReconnect,
     required this.onEdit,
     required this.onDelete,
     super.key,
@@ -23,8 +24,9 @@ class DashboardContent extends StatelessWidget {
   );
 
   final List<NetworkNode> nodes;
-  final RealtimeMonitor monitor;
+  final RealtimeState realtime;
   final Future<void> Function() onRefresh;
+  final VoidCallback onReconnect;
   final void Function(NetworkNode) onEdit;
   final void Function(NetworkNode) onDelete;
 
@@ -57,13 +59,13 @@ class DashboardContent extends StatelessWidget {
                   totalCount: nodes.length,
                   avgPingMs: avgPing,
                   totalClients: totalClients,
-                  brokerHost: monitor.brokerHost,
-                  topic: monitor.topic,
-                  mqttStatus: monitor.mqttStatus,
-                  isOnline: monitor.isOnline,
-                  isReceivingData: monitor.isReceivingData,
-                  lastUpdatedAt: monitor.lastTelemetryAt,
-                  onReconnect: monitor.reconnectMqtt,
+                  brokerHost: realtime.brokerHost,
+                  topic: realtime.topic,
+                  mqttStatus: realtime.mqttStatus,
+                  isOnline: realtime.isOnline,
+                  isReceivingData: realtime.isReceivingData,
+                  lastUpdatedAt: realtime.lastTelemetryAt,
+                  onReconnect: onReconnect,
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -102,7 +104,7 @@ class DashboardContent extends StatelessWidget {
   Widget _buildCard(NetworkNode node, bool isFirst) {
     return NetworkNodeCard(
       node: node,
-      isLive: monitor.isNodeLive(node.id, isFirst: isFirst),
+      isLive: realtime.isNodeLive(node.id, isFirst: isFirst),
       onEdit: () => onEdit(node),
       onDelete: () => onDelete(node),
     );

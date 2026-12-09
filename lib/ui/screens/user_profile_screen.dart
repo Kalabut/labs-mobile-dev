@@ -1,43 +1,21 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lab1_counter/domain/models/user_model.dart';
-import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
-import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
+import 'package:lab1_counter/logic/auth/auth_cubit.dart';
+import 'package:lab1_counter/logic/auth/auth_state.dart';
+import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
+import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/async_error_view.dart';
-import 'package:lab1_counter/ui/widgets/offline_banner.dart';
 import 'package:lab1_counter/ui/widgets/primary_button.dart';
 import 'package:lab1_counter/ui/widgets/profile_info_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
-class UserProfileScreen extends StatefulWidget {
-  const UserProfileScreen({
-    required this.authRepository,
-    required this.mqttService,
-    super.key,
-  });
+class UserProfileScreen extends StatelessWidget {
+  const UserProfileScreen({super.key});
 
-  final IAuthRepository authRepository;
-  final IMqttService mqttService;
-
-  @override
-  State<UserProfileScreen> createState() => _UserProfileScreenState();
-}
-
-class _UserProfileScreenState extends State<UserProfileScreen> {
-  late Future<UserModel?> _userFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _userFuture = widget.authRepository.getCurrentUser();
-  }
-
-  void _reload() {
-    setState(() {
-      _userFuture = widget.authRepository.getCurrentUser();
-    });
-  }
-
-  Future<void> _confirmAndLogout() async {
+  Future<void> _confirmAndLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -56,17 +34,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    await widget.mqttService.disconnect();
-    await widget.authRepository.logout();
-    if (mounted) {
-      await Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    if (confirmed == true && context.mounted) {
+      unawaited(context.read<AuthCubit>().logout());
     }
   }
 
-  Widget _buildProfile(UserModel? user, TextTheme textTheme) {
+  Widget _buildProfile(BuildContext context, UserModel user) {
+    final textTheme = Theme.of(context).textTheme;
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
@@ -82,7 +56,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   child: Icon(Icons.person, size: 44, color: AppTheme.accent),
                 ),
                 Text(
-                  user?.name ?? 'Гість',
+                  user.name,
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -97,7 +71,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ProfileInfoTile(
                   icon: Icons.email_outlined,
                   title: 'Електронна пошта',
-                  value: user?.email ?? 'Не авторизовано',
+                  value: user.email,
                 ),
                 const ProfileInfoTile(
                   icon: Icons.speed,
@@ -113,7 +87,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 PrimaryButton(
                   label: 'Вийти з акаунту',
                   icon: Icons.logout,
-                  onPressed: _confirmAndLogout,
+                  onPressed: () => unawaited(_confirmAndLogout(context)),
                 ),
               ],
             ),
@@ -127,19 +101,34 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Профіль користувача')),
-      body: FutureBuilder<UserModel?>(
-        future: _userFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return AsyncErrorView(
-              message: formatError(snapshot.error!),
-              onRetry: _reload,
+      body: BlocConsumer<AuthCubit, AuthState>(
+        listener: (context, state) {
+          if (state is AuthUnauthenticated) {
+            unawaited(context.read<RealtimeCubit>().stop());
+            context.read<NodesCubit>().reset();
+            unawaited(
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/login',
+                (_) => false,
+              ),
             );
           }
-          return _buildProfile(snapshot.data, Theme.of(context).textTheme);
+        },
+        builder: (context, state) {
+          if (state is AuthLoading || state is AuthInitial) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (state is AuthError) {
+            return AsyncErrorView(
+              message: state.message,
+              onRetry: () => unawaited(context.read<AuthCubit>().loadProfile()),
+            );
+          }
+          if (state is AuthAuthenticated) {
+            return _buildProfile(context, state.user);
+          }
+          return const Center(child: CircularProgressIndicator());
         },
       ),
     );
