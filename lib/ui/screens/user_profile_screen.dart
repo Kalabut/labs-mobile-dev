@@ -9,6 +9,7 @@ import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
 import 'package:lab1_counter/ui/theme/app_theme.dart';
 import 'package:lab1_counter/ui/widgets/async_error_view.dart';
 import 'package:lab1_counter/ui/widgets/primary_button.dart';
+import 'package:lab1_counter/ui/widgets/profile_avatar_easter_egg.dart';
 import 'package:lab1_counter/ui/widgets/profile_info_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,11 +51,7 @@ class UserProfileScreen extends StatelessWidget {
             child: Column(
               spacing: 8,
               children: [
-                const CircleAvatar(
-                  radius: 44,
-                  backgroundColor: AppTheme.surface,
-                  child: Icon(Icons.person, size: 44, color: AppTheme.accent),
-                ),
+                const ProfileAvatarEasterEgg(),
                 Text(
                   user.name,
                   style: textTheme.titleLarge?.copyWith(

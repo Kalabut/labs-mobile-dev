@@ -6,6 +6,7 @@ import 'package:lab1_counter/domain/models/user_model.dart';
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
 import 'package:lab1_counter/domain/services/i_network_service.dart';
 import 'package:lab1_counter/logic/auth/auth_cubit.dart';
+import 'package:lab1_counter/logic/flashlight/flashlight_cubit.dart';
 import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
 import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
 import 'package:lab1_counter/ui/screens/dashboard_screen.dart';
@@ -76,6 +77,7 @@ class NetPulseApp extends StatelessWidget {
             return cubit;
           },
         ),
+        BlocProvider<FlashlightCubit>(create: (_) => sl<FlashlightCubit>()),
       ],
       child: MaterialApp(
         title: 'NetPulse IoT',

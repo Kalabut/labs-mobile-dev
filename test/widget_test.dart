@@ -1,25 +1,70 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lab1_counter/data/repositories/local_auth_repository.dart';
+import 'package:lab1_counter/data/repositories/local_network_node_repository.dart';
 import 'package:lab1_counter/di/service_locator.dart';
+import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
+import 'package:lab1_counter/domain/repositories/i_network_node_repository.dart';
+import 'package:lab1_counter/domain/services/i_flashlight_service.dart';
+import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
+import 'package:lab1_counter/domain/services/i_network_service.dart';
+import 'package:lab1_counter/logic/auth/auth_cubit.dart';
+import 'package:lab1_counter/logic/flashlight/flashlight_cubit.dart';
+import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
+import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
 import 'package:lab1_counter/main.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_fakes.dart';
 
+Future<(FakeNetworkService, FakeMqttService)> _registerTestDependencies({
+  bool initialOnline = true,
+  IFlashlightService? flashlightService,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final networkService = FakeNetworkService(initialOnline: initialOnline);
+  final mqttService = FakeMqttService();
+  await sl.reset();
+  sl
+    ..registerLazySingleton<IAuthRepository>(LocalAuthRepository.new)
+    ..registerLazySingleton<INetworkNodeRepository>(
+      LocalNetworkNodeRepository.new,
+    )
+    ..registerSingleton<INetworkService>(networkService)
+    ..registerSingleton<IMqttService>(mqttService)
+    ..registerSingleton<IFlashlightService>(
+      flashlightService ?? FakeFlashlightService(),
+    )
+    ..registerFactory<AuthCubit>(
+      () => AuthCubit(
+        authRepository: sl<IAuthRepository>(),
+        networkService: sl<INetworkService>(),
+        mqttService: sl<IMqttService>(),
+      ),
+    )
+    ..registerFactory<NodesCubit>(
+      () => NodesCubit(nodeRepository: sl<INetworkNodeRepository>()),
+    )
+    ..registerFactory<RealtimeCubit>(
+      () => RealtimeCubit(
+        networkService: sl<INetworkService>(),
+        mqttService: sl<IMqttService>(),
+      ),
+    )
+    ..registerFactory<FlashlightCubit>(
+      () => FlashlightCubit(flashlightService: sl<IFlashlightService>()),
+    );
+  addTearDown(sl.reset);
+  addTearDown(networkService.dispose);
+  addTearDown(mqttService.dispose);
+  return (networkService, mqttService);
+}
+
 void main() {
   testWidgets(
     'Full auth, MQTT telemetry, offline banner and logout confirmation flow',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final networkService = FakeNetworkService();
-      final mqttService = FakeMqttService();
-      await registerTestDependencies(
-        networkService: networkService,
-        mqttService: mqttService,
-      );
-      addTearDown(sl.reset);
-      addTearDown(networkService.dispose);
-      addTearDown(mqttService.dispose);
+      final (networkService, mqttService) = await _registerTestDependencies();
 
       await tester.pumpWidget(const NetPulseApp());
 
@@ -76,16 +121,7 @@ void main() {
   );
 
   testWidgets('Blocks login when offline', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final networkService = FakeNetworkService(initialOnline: false);
-    final mqttService = FakeMqttService();
-    await registerTestDependencies(
-      networkService: networkService,
-      mqttService: mqttService,
-    );
-    addTearDown(sl.reset);
-    addTearDown(networkService.dispose);
-    addTearDown(mqttService.dispose);
+    await _registerTestDependencies(initialOnline: false);
 
     await tester.pumpWidget(const NetPulseApp(initialIsOnline: false));
 

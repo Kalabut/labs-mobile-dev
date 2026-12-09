@@ -1,16 +1,10 @@
 import 'dart:async';
 
-import 'package:lab1_counter/data/repositories/local_auth_repository.dart';
-import 'package:lab1_counter/data/repositories/local_network_node_repository.dart';
-import 'package:lab1_counter/di/service_locator.dart';
 import 'package:lab1_counter/domain/models/mqtt_telemetry.dart';
-import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
-import 'package:lab1_counter/domain/repositories/i_network_node_repository.dart';
+import 'package:lab1_counter/domain/services/i_flashlight_service.dart';
 import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
 import 'package:lab1_counter/domain/services/i_network_service.dart';
-import 'package:lab1_counter/logic/auth/auth_cubit.dart';
-import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
-import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
+import 'package:my_flashlight_plugin/my_flashlight_plugin.dart';
 
 class FakeNetworkService implements INetworkService {
   FakeNetworkService({bool initialOnline = true}) : _isOnline = initialOnline;
@@ -91,32 +85,27 @@ class FakeMqttService implements IMqttService {
   }
 }
 
-Future<void> registerTestDependencies({
-  required INetworkService networkService,
-  required IMqttService mqttService,
-}) async {
-  await sl.reset();
-  sl
-    ..registerLazySingleton<IAuthRepository>(LocalAuthRepository.new)
-    ..registerLazySingleton<INetworkNodeRepository>(
-      LocalNetworkNodeRepository.new,
-    )
-    ..registerSingleton<INetworkService>(networkService)
-    ..registerSingleton<IMqttService>(mqttService)
-    ..registerFactory<AuthCubit>(
-      () => AuthCubit(
-        authRepository: sl<IAuthRepository>(),
-        networkService: sl<INetworkService>(),
-        mqttService: sl<IMqttService>(),
-      ),
-    )
-    ..registerFactory<NodesCubit>(
-      () => NodesCubit(nodeRepository: sl<INetworkNodeRepository>()),
-    )
-    ..registerFactory<RealtimeCubit>(
-      () => RealtimeCubit(
-        networkService: sl<INetworkService>(),
-        mqttService: sl<IMqttService>(),
-      ),
-    );
+class FakeFlashlightService implements IFlashlightService {
+  FakeFlashlightService({this.supported = true});
+
+  final bool supported;
+  bool isOn = false;
+
+  @override
+  Future<bool> toggle() async {
+    if (!supported) {
+      throw const FlashlightException(
+        type: FlashlightErrorType.unsupportedPlatform,
+        message:
+            'Керування апаратним ліхтариком підтримується лише на Android.',
+      );
+    }
+    isOn = !isOn;
+    return isOn;
+  }
+
+  @override
+  Future<void> turnOff() async {
+    isOn = false;
+  }
 }

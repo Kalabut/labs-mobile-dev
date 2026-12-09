@@ -6,12 +6,15 @@ import 'package:lab1_counter/data/repositories/remote_network_node_repository.da
 import 'package:lab1_counter/data/services/api_client.dart';
 import 'package:lab1_counter/data/services/connectivity_network_service.dart';
 import 'package:lab1_counter/data/services/hivemq_mqtt_service.dart';
+import 'package:lab1_counter/data/services/plugin_flashlight_service.dart';
 import 'package:lab1_counter/data/services/token_storage.dart';
 import 'package:lab1_counter/domain/repositories/i_auth_repository.dart';
 import 'package:lab1_counter/domain/repositories/i_network_node_repository.dart';
+import 'package:lab1_counter/domain/services/i_flashlight_service.dart';
 import 'package:lab1_counter/domain/services/i_mqtt_service.dart';
 import 'package:lab1_counter/domain/services/i_network_service.dart';
 import 'package:lab1_counter/logic/auth/auth_cubit.dart';
+import 'package:lab1_counter/logic/flashlight/flashlight_cubit.dart';
 import 'package:lab1_counter/logic/nodes/nodes_cubit.dart';
 import 'package:lab1_counter/logic/realtime/realtime_cubit.dart';
 
@@ -61,5 +64,9 @@ void setupServiceLocator() {
         networkService: sl<INetworkService>(),
         mqttService: sl<IMqttService>(),
       ),
-    );
+    )
+    ..registerFactory<FlashlightCubit>(
+      () => FlashlightCubit(flashlightService: sl<IFlashlightService>()),
+    )
+    ..registerLazySingleton<IFlashlightService>(PluginFlashlightService.new);
 }
